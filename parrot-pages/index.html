@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parrot Pages · chat with your PDF, with page citations</title>
+<meta name="description" content="A RAG chatbot that only answers from your document and cites the page. Built by Mithilesh Kodali.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --ink:#1f1a17; --paper:#fff6e6; --card:#fffdf8;
+  --leaf:#35c97f; --leaf-dk:#1f9a5c; --sun:#ffc93c; --tomato:#ff6b4a; --sky:#5bc0eb; --blush:#ffb3a7;
+  --line:3px solid var(--ink); --pop:5px 5px 0 var(--ink); --r:18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:Lexend,system-ui,sans-serif;color:var(--ink);background:var(--paper);
+  background-image:radial-gradient(#e9d9bd 1.4px,transparent 1.6px);background-size:22px 22px;
+  min-height:100vh;
+}
+h1,h2,h3{font-family:Fredoka,sans-serif;margin:0;letter-spacing:.2px}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+
+/* header */
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.logo{width:92px;height:92px;flex:none}
+.title h1{font-size:44px;line-height:1}
+.title h1 span{background:var(--sun);padding:0 10px;border:var(--line);border-radius:12px;box-shadow:3px 3px 0 var(--ink);display:inline-block;transform:rotate(-2deg)}
+.title p{margin:8px 0 0;font-size:16px;max-width:560px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{border:2px solid var(--ink);border-radius:999px;padding:4px 12px;background:var(--card);font-size:13px;font-weight:600}
+.chip.g{background:#d8f6e6}.chip.y{background:#fff0c2}.chip.b{background:#d9f1fb}
+
+/* layout */
+.grid{display:grid;grid-template-columns:360px 1fr;gap:22px;margin-top:26px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.title h1{font-size:34px}}
+.card{background:var(--card);border:var(--line);border-radius:var(--r);box-shadow:var(--pop);padding:18px}
+.card h2{font-size:22px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border:var(--line);border-radius:50%;background:var(--sun);font-size:15px}
+
+/* drop zone */
+.drop{display:block;cursor:pointer;border:3px dashed var(--ink);border-radius:14px;padding:20px 14px;text-align:center;background:#fff;transition:.15s;position:relative}
+.drop.over{background:#eafbf2;transform:rotate(-1deg) scale(1.01)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{font-family:Fredoka;font-size:18px}
+.drop small{display:block;margin-top:4px;opacity:.75}
+.btn{border:var(--line);border-radius:12px;background:var(--sun);padding:9px 16px;font-weight:600;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.g{background:var(--leaf)}.btn.w{background:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.or{font-family:'Patrick Hand';font-size:20px;text-align:center;margin:10px 0}
+
+/* doc stats + pipeline */
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.step{border:2px solid var(--ink);border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;background:#fff;position:relative}
+.step i{display:block;font-style:normal;font-size:20px}
+.step.on{background:#fff0c2;animation:wob .6s ease-in-out infinite alternate}
+.step.done{background:#d8f6e6}
+@keyframes wob{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+.stats{margin-top:14px;font-size:14px;line-height:1.7}
+.stats b{font-family:Fredoka}
+.mode{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:0 8px;font-size:12px;font-weight:600}
+.mode.v{background:#d8f6e6}.mode.k{background:#ffe1db}
+
+.how{margin-top:18px;font-size:14px;line-height:1.55}
+.how li{margin-bottom:6px}
+.note{font-family:'Patrick Hand';font-size:19px;line-height:1.2;background:#fff0c2;border:2px solid var(--ink);padding:10px 12px;border-radius:4px;transform:rotate(-1.2deg);box-shadow:3px 3px 0 var(--ink);margin-top:16px}
+
+/* chat */
+.chat{display:flex;flex-direction:column;min-height:640px}
+.stage{display:flex;align-items:flex-end;gap:12px;border-bottom:3px dashed #d7c6a6;padding-bottom:10px}
+.stage svg{width:120px;height:120px;flex:none}
+.bubble0{font-family:'Patrick Hand';font-size:21px;background:#fff;border:var(--line);border-radius:18px 18px 18px 4px;padding:10px 14px;position:relative;margin-bottom:30px}
+.log{flex:1;overflow:auto;padding:14px 4px;display:flex;flex-direction:column;gap:14px;max-height:560px}
+.msg{max-width:88%;border:var(--line);border-radius:16px;padding:11px 14px;line-height:1.5;font-size:15px;animation:pop .25s ease-out}
+.msg.u{align-self:flex-end;background:var(--sky);border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:#fff;border-bottom-left-radius:4px;box-shadow:3px 3px 0 var(--ink)}
+.msg .cite{display:inline-block;background:var(--sun);border:2px solid var(--ink);border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;margin:0 2px;cursor:pointer;transform:translateY(-1px)}
+.msg .meta{font-size:12px;opacity:.65;margin-top:6px}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.srcs{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px;margin-top:8px}
+.src{flex:0 0 220px;background:#fff8d9;border:2px solid var(--ink);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.4;box-shadow:2px 2px 0 var(--ink);max-height:140px;overflow:hidden;position:relative}
+.src:nth-child(2n){transform:rotate(1deg);background:#e6f7ff}
+.src:nth-child(3n){transform:rotate(-1deg);background:#eafbf2}
+.src b{font-family:Fredoka;font-size:13px;display:flex;justify-content:space-between}
+.src.flash{outline:4px solid var(--tomato)}
+.bar{height:6px;border:1.5px solid var(--ink);border-radius:4px;background:#fff;margin:4px 0 6px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--leaf)}
+.ask{display:flex;gap:10px;margin-top:10px}
+.ask input{flex:1;border:var(--line);border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;background:#fff;outline:none}
+.ask input:focus{box-shadow:3px 3px 0 var(--ink)}
+.sugs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sug{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:4px 10px;font-size:13px}
+.sug:hover{background:#fff0c2}
+.dots span{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink);margin:0 2px;animation:bounce 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-7px)}}
+
+.empty0{margin:auto;text-align:center;font-family:'Patrick Hand';font-size:22px;line-height:1.5;opacity:.75}.empty0 span{font-size:17px}
+footer{margin-top:34px;text-align:center;font-size:14px}
+footer a{color:var(--ink);font-weight:600}
+
+/* parrot animation */
+#parrot .head{transform-origin:60px 58px;transition:transform .3s}
+#parrot.think .head{animation:tilt 1.2s ease-in-out infinite}
+#parrot.talk .beakLow{animation:chat .18s ease-in-out infinite alternate}
+#parrot .body{animation:bob 2.4s ease-in-out infinite}
+#parrot .lid{animation:blink 4.5s infinite;transform-origin:72px 44px}
+@keyframes tilt{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes chat{from{transform:rotate(0)}to{transform:rotate(14deg)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(0)}96%{transform:scaleY(1)}}
+.beakLow{transform-origin:84px 52px}
+</style>
+</head>
+<body>
+<script src="/keybar.js"></script>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="bird">
+      <g class="body">
+        <path d="M44 74c-10 18-8 34 4 40 12 6 30 2 36-14 6-16 2-34-10-40z" fill="#35c97f" stroke="#1f1a17" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M52 86c-2 12 2 20 10 22s16-4 16-14-6-16-14-16-11 2-12 8z" fill="#ffc93c" stroke="#1f1a17" stroke-width="3"/>
+        <path d="M46 82c-12 6-16 18-12 28 8-2 16-10 18-22z" fill="#1f9a5c" stroke="#1f1a17" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M54 112l-8 8M64 114l-2 10M74 112l6 8" stroke="#ff6b4a" stroke-width="4" stroke-linecap="round"/>
+        <g class="head">
+          <circle cx="62" cy="50" r="24" fill="#35c97f" stroke="#1f1a17" stroke-width="3.5"/>
+          <path d="M48 30c2-10 10-16 16-14-2 6 0 10 4 12-6-2-14 0-20 2z" fill="#ff6b4a" stroke="#1f1a17" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="54" cy="58" r="5" fill="#ffb3a7"/>
+          <circle cx="72" cy="45" r="8" fill="#fff" stroke="#1f1a17" stroke-width="3"/>
+          <circle cx="74" cy="45" r="3.6" fill="#1f1a17"/>
+          <circle cx="75.5" cy="43.5" r="1.2" fill="#fff"/>
+          <rect class="lid" x="63" y="36" width="18" height="18" rx="9" fill="#35c97f" stroke="#1f1a17" stroke-width="3"/>
+          <path d="M82 46c10 0 16 6 14 14-4-2-8-4-14-4z" fill="#ffc93c" stroke="#1f1a17" stroke-width="3" stroke-linejoin="round"/>
+          <path class="beakLow" d="M82 56c6 0 10 2 10 6-4 2-8 0-10-2z" fill="#ff9f3c" stroke="#1f1a17" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+      </g>
+    </g>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 130 130"><circle cx="65" cy="68" r="58" fill="#fff0c2" stroke="#1f1a17" stroke-width="3"/><use href="#bird" x="-2" y="0"/></svg>
+    <div class="title">
+      <h1>Parrot <span>Pages</span></h1>
+      <p>Drop in a PDF and ask it anything. Polly only repeats what your document actually says, and shows you the page she got it from.</p>
+    </div>
+    <div class="chips">
+      <span class="chip g">RAG</span><span class="chip y">Hybrid search</span><span class="chip b">Page citations</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <div>
+      <section class="card">
+        <h2><span class="num">1</span> Feed the parrot</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".pdf,.txt,.md">
+          <b>Drop a PDF here</b>
+          <small>or tap to pick one · .pdf, .txt or .md · up to ~60 pages</small>
+        </label>
+        <div class="or">— or —</div>
+        <div class="row" style="justify-content:center">
+          <button class="btn w" id="sample">Try the sample handbook</button>
+        </div>
+        <div class="pipe" id="pipe">
+          <div class="step" data-s="read"><i>📖</i>Read</div>
+          <div class="step" data-s="chunk"><i>✂️</i>Chunk</div>
+          <div class="step" data-s="embed"><i>🧮</i>Embed</div>
+          <div class="step" data-s="ready"><i>🦜</i>Ready</div>
+        </div>
+        <div class="stats" id="stats">No document yet.</div>
+      </section>
+
+      <section class="card" style="margin-top:22px">
+        <h2><span class="num">?</span> What's going on</h2>
+        <ol class="how">
+          <li><b>Read:</b> pdf.js pulls the text out page by page, right in your browser.</li>
+          <li><b>Chunk:</b> text is cut into ~700-character pieces with overlap, each tagged with its page.</li>
+          <li><b>Embed:</b> every chunk becomes a vector (gemini-embedding-001) and lives in an in-memory vector store.</li>
+          <li><b>Retrieve:</b> your question is matched by <i>meaning</i> (cosine) and by <i>keywords</i> (BM25); the two scores are blended.</li>
+          <li><b>Answer:</b> only the top chunks go to the LLM, which must cite pages or say "the document doesn't say".</li>
+        </ol>
+        <div class="note">Your file never gets stored. It stays in this tab, and only the matching snippets are sent to the model.</div>
+      </section>
+    </div>
+
+    <!-- RIGHT -->
+    <section class="card chat">
+      <div class="stage">
+        <svg viewBox="0 0 130 130" id="parrot"><use href="#bird"/></svg>
+        <div class="bubble0" id="say">Squawk! Give me a document first.</div>
+      </div>
+      <div class="log" id="log"><div class="empty0">📄 ➜ 🦜 ➜ 💬<br>Load a PDF or the sample handbook on the left, then ask away.<br><span>Every answer comes with the pages it used.</span></div></div>
+      <div class="sugs" id="sugs"></div>
+      <form class="ask" id="ask">
+        <input id="q" placeholder="Ask something about your document…" autocomplete="off" disabled>
+        <button class="btn g" id="go" disabled>Ask</button>
+      </form>
+    </section>
+  </div>
+
+  <footer>Built by <a href="https://github.com/Shibukedang27" target="_blank" rel="noopener">Mithilesh Kodali</a> · Vercel serverless functions + Gemini API · vanilla JS, no framework</footer>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const $=s=>document.querySelector(s);
+const parrot=$('#parrot'), say=t=>{$('#say').textContent=t};
+let DOC=null; // {name, pages, chunks:[{id,page,text,tokens,vec}], mode}
+let HISTORY=[];
+
+/* ---------- pipeline UI ---------- */
+function stage(name){
+  const order=['read','chunk','embed','ready'];
+  const i=order.indexOf(name);
+  document.querySelectorAll('.step').forEach((el,j)=>{
+    el.classList.toggle('done',j<i||(name==='ready'&&j===i));
+    el.classList.toggle('on',j===i&&name!=='ready');
+  });
+}
+
+/* ---------- reading ---------- */
+async function readPdf(file){
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  const pages=[];
+  const n=Math.min(pdf.numPages,80);
+  for(let p=1;p<=n;p++){
+    const page=await pdf.getPage(p);
+    const tc=await page.getTextContent();
+    pages.push({page:p,text:tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()});
+    say(`Reading page ${p} of ${n}…`);
+  }
+  return pages;
+}
+function readText(str){
+  // "=== Page N ===" markers split pages; otherwise ~2500 chars per page
+  if(/=== Page \d+ ===/.test(str)){
+    return str.split(/=== Page (\d+) ===/).slice(1).reduce((a,v,i,arr)=>{if(i%2===0)a.push({page:+v,text:arr[i+1].trim()});return a},[]);
+  }
+  const out=[];for(let i=0;i<str.length;i+=2500)out.push({page:out.length+1,text:str.slice(i,i+2500)});return out;
+}
+
+/* ---------- chunking ---------- */
+function chunk(pages,size=700,overlap=120){
+  const chunks=[];
+  for(const {page,text} of pages){
+    if(!text)continue;
+    const sents=text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)||[text];
+    let cur='';
+    for(const s of sents){
+      if((cur+s).length>size&&cur){
+        chunks.push({page,text:cur.trim()});
+        cur=cur.slice(-overlap)+s;
+      } else cur+=s;
+    }
+    if(cur.trim())chunks.push({page,text:cur.trim()});
+  }
+  return chunks.slice(0,160).map((c,i)=>({...c,id:i,tokens:tok(c.text)}));
+}
+
+/* ---------- keyword search (BM25) ---------- */
+const STOP=new Set('a an the of to in on for and or is are was were be been it this that with as by at from what which who how do does did can i you we they he she your my our not no yes if then than so'.split(' '));
+function tok(t){return t.toLowerCase().replace(/[^a-z0-9\u0900-\u0dff ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!STOP.has(w))}
+function bm25(qTok,chunks){
+  const N=chunks.length, avg=chunks.reduce((s,c)=>s+c.tokens.length,0)/N, k1=1.4,b=.75;
+  const df={};chunks.forEach(c=>new Set(c.tokens).forEach(w=>df[w]=(df[w]||0)+1));
+  return chunks.map(c=>{
+    const tf={};c.tokens.forEach(w=>tf[w]=(tf[w]||0)+1);
+    let s=0;for(const w of qTok){if(!tf[w])continue;const idf=Math.log(1+(N-df[w]+.5)/(df[w]+.5));s+=idf*tf[w]*(k1+1)/(tf[w]+k1*(1-b+b*c.tokens.length/avg))}
+    return s;
+  });
+}
+const cos=(a,b)=>{let d=0,x=0,y=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return d/Math.sqrt(x*y)};
+
+/* ---------- API ---------- */
+async function api(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:'Bad response'}));
+  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+
+/* ---------- ingest ---------- */
+async function ingest(name,pages){
+  parrot.classList.add('think');
+  stage('chunk');say('Snipping it into bite-size chunks…');
+  const chunks=chunk(pages);
+  if(!chunks.length){say("Hmm, I can't find any text. Is it a scanned PDF?");parrot.classList.remove('think');return}
+  stage('embed');say(`Turning ${chunks.length} chunks into vectors…`);
+  let mode='vector';
+  try{
+    const {vectors}=await api('/api/embed',{texts:chunks.map(c=>c.text)});
+    vectors.forEach((v,i)=>chunks[i].vec=v);
+  }catch(e){mode='keyword';console.warn(e)}
+  DOC={name,pages:pages.length,chunks,mode};HISTORY=[];
+  stage('ready');parrot.classList.remove('think');
+  const words=pages.reduce((s,p)=>s+p.text.split(/\s+/).length,0);
+  $('#stats').innerHTML=`<b>${esc(name)}</b><br>${pages.length} pages · ${words.toLocaleString()} words · ${chunks.length} chunks<br>Search mode: <span class="mode ${mode==='vector'?'v':'k'}">${mode==='vector'?'hybrid (vectors + BM25)':'keywords only (BM25)'}</span>`;
+  $('#q').disabled=$('#go').disabled=false;$('#q').focus();
+  $('#log').innerHTML='';
+  say(mode==='vector'?'Got it! Ask me anything about it.':'Got it! (Running on keyword search only right now.)');
+  suggestions(name);
+}
+function suggestions(name){
+  const s= name.includes('Biryani Byte')
+    ? ['How many paid leaves do I get?','What happens if an order is late?','Can I take food home after my shift?','What is the dress code?']
+    : ['Summarize this in 3 bullets','What are the key dates?','Who is this document for?'];
+  $('#sugs').innerHTML=s.map(t=>`<button class="sug">${esc(t)}</button>`).join('');
+  document.querySelectorAll('.sug').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;ask()});
+}
+
+/* ---------- retrieve + answer ---------- */
+async function retrieve(q){
+  const qt=tok(q), C=DOC.chunks;
+  const kw=bm25(qt,C), kmax=Math.max(...kw,1e-9);
+  let sem=C.map(()=>0);
+  if(DOC.mode==='vector'){
+    try{const {vectors}=await api('/api/embed',{texts:[q]});sem=C.map(c=>cos(vectors[0],c.vec))}catch(e){DOC.mode='keyword'}
+  }
+  const scored=C.map((c,i)=>({c,s:DOC.mode==='vector'?0.72*sem[i]+0.28*(kw[i]/kmax):kw[i]/kmax,sem:sem[i],kw:kw[i]/kmax}));
+  return scored.sort((a,b)=>b.s-a.s).slice(0,5).filter(x=>x.s>0.05);
+}
+async function ask(){
+  const q=$('#q').value.trim(); if(!q||!DOC)return;
+  if(!hasGeminiKey()){askForGeminiKey();return}
+  $('#q').value='';$('#sugs').innerHTML='';
+  addMsg('u',esc(q));
+  const wait=addMsg('a','<span class="dots"><span></span><span></span><span></span></span>');
+  parrot.classList.add('think');say('Flipping through the pages…');
+  $('#go').disabled=true;
+  try{
+    const hits=await retrieve(q);
+    if(!hits.length){wait.innerHTML="I couldn't find anything about that in the document.";say('Nothing on that, sorry!');return}
+    const out=await api('/api/answer',{question:q,contexts:hits.map(h=>({page:h.c.page,text:h.c.text})),history:HISTORY});
+    HISTORY.push({role:'user',content:q},{role:'assistant',content:out.answer});
+    parrot.classList.remove('think');parrot.classList.add('talk');say('Here you go!');
+    await typeInto(wait,out.answer,hits,out.ms);
+  }catch(e){
+    wait.innerHTML=`<b>Oops.</b> ${esc(e.message)}`;say('My brain hiccupped. Try again?');
+  }finally{
+    parrot.classList.remove('think','talk');$('#go').disabled=false;$('#q').focus();
+  }
+}
+function renderAnswer(text){
+  return esc(text).replace(/\n/g,'<br>').replace(/\[p\.?\s?(\d+)\]/gi,(m,p)=>`<span class="cite" data-p="${p}">p.${p}</span>`);
+}
+async function typeInto(el,text,hits,ms){
+  for(let i=0;i<=text.length;i+=4){el.innerHTML=renderAnswer(text.slice(0,i));scroll();await new Promise(r=>setTimeout(r,8))}
+  el.innerHTML=renderAnswer(text)+
+    `<div class="srcs">${hits.map((h,i)=>`<div class="src" data-p="${h.c.page}"><b><span>p.${h.c.page}</span><span>${Math.round(h.s*100)}% match</span></b><div class="bar"><span style="width:${Math.max(6,Math.round(h.s*100))}%"></span></div>${esc(h.c.text.slice(0,240))}…</div>`).join('')}</div>`+
+    `<div class="meta">${hits.length} chunks retrieved · ${DOC.mode==='vector'?'hybrid':'keyword'} search · answered in ${(ms/1000).toFixed(1)}s</div>`;
+  el.querySelectorAll('.cite').forEach(c=>c.onclick=()=>{
+    el.querySelectorAll('.src').forEach(s=>{s.classList.toggle('flash',s.dataset.p===c.dataset.p)});
+  });
+  scroll();
+}
+function addMsg(who,html){const d=document.createElement('div');d.className='msg '+who;d.innerHTML=html;$('#log').appendChild(d);scroll();return d}
+function scroll(){const l=$('#log');l.scrollTop=l.scrollHeight}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ---------- wiring ---------- */
+$('#ask').onsubmit=e=>{e.preventDefault();ask()};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove('over')));
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(!hasGeminiKey()){askForGeminiKey();e.target.value='';return}
+  stage('read');parrot.classList.add('think');say('Ooh, a new document! Reading…');
+  try{
+    const pages=f.name.toLowerCase().endsWith('.pdf')?await readPdf(f):readText(await f.text());
+    await ingest(f.name,pages);
+  }catch(err){say("I couldn't read that file. Try another?");parrot.classList.remove('think');console.error(err)}
+};
+$('#sample').onclick=async()=>{
+  if(!hasGeminiKey()){askForGeminiKey();return}
+  stage('read');say('Reading the sample handbook…');
+  const t=await (await fetch('/sample-handbook.txt')).text();
+  await ingest('Biryani Byte Cloud Kitchen — Staff Handbook (sample).txt',readText(t));
+};
+</script>
+</body>
+</html>

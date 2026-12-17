@@ -1,0 +1,24 @@
+=== Page 1 ===
+Biryani Byte Cloud Kitchen — Staff Handbook (fictional sample for demo purposes)
+Version 2.1. This handbook is for all kitchen, packing and delivery-desk staff at the Madhapur and Kondapur kitchens in Hyderabad.
+Welcome to Biryani Byte. We are a delivery-only kitchen. We do not have a dining area, so every plate we make travels in a box. That means speed, hygiene and packing matter more than anything else.
+Working hours. Kitchens run two shifts: the morning shift from 10:00 to 18:00 and the night shift from 17:00 to 01:00. The one-hour overlap is used for handover. Each shift includes a 45-minute meal break, taken in two parts when the kitchen is busy.
+Your shift lead publishes the rota every Thursday for the following week. Shift swaps are allowed if both people agree and the shift lead approves at least 24 hours before the shift.
+
+=== Page 2 ===
+Leave policy. Full-time staff get 18 paid leaves per calendar year, which build up at 1.5 days per month. Up to 6 unused leaves can be carried into the next year; anything above that lapses on 31 December.
+Sick leave is separate: 8 days per year. For sick leave longer than 2 days in a row, a doctor's note is needed.
+Leave requests must be sent through the staff app at least 7 days ahead, except sick leave. During festival weeks (Sankranti, Ramzan and Dussehra) leave is approved only for emergencies because order volume roughly doubles.
+Salary is paid on the 5th of every month by bank transfer. Night-shift staff get an extra allowance of 1,500 rupees per month.
+
+=== Page 3 ===
+Hygiene and safety. Every staff member must wash hands for 20 seconds when entering the kitchen and after touching raw meat, phones or money. Gloves are changed every 30 minutes and whenever they tear.
+Dress code: clean black Biryani Byte T-shirt, apron, hair net or cap, and closed shoes with a non-slip sole. Jewellery other than a plain ring is not allowed on the line.
+Raw chicken and mutton are stored on the bottom shelves of the walk-in chiller at 0 to 4 degrees Celsius. Cooked rice must not sit between 5 and 60 degrees Celsius for more than 2 hours.
+If you get a burn or a cut, tell your shift lead immediately and use the first-aid kit near the packing table. Every incident is logged in the staff app the same day.
+
+=== Page 4 ===
+Orders and delays. Our promise to customers is that food leaves the kitchen within 18 minutes of the order. The packing desk checks every order against the ticket before sealing it.
+If an order will be late by more than 10 minutes, the delivery-desk person must message the customer through the platform and add a free gulab jamun to the order. If it is late by more than 25 minutes, the shift lead decides on a refund or a voucher.
+Food at the end of a shift. Staff may take home unsold cooked food that would otherwise be thrown away, but only after the shift lead has recorded it in the waste log. Food must never be taken during a shift.
+Questions about this handbook go to the HR desk at the Madhapur kitchen, open Monday to Saturday, 11:00 to 17:00.

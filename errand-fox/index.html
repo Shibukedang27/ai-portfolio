@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Errand Fox · an AI agent that plans, uses tools and reports back</title>
+<meta name="description" content="Agentic AI workflow demo: an LLM agent that plans, calls tools and saves results. Built by Mithilesh Kodali.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1f1a17;--paper:#eef6ef;--card:#fffdf8;
+  --fox:#ff8a3d;--fox-dk:#e0631a;--teal:#2bb5a6;--sun:#ffd23f;--sky:#7cc8f2;--rose:#ff8fa3;
+  --line:3px solid var(--ink);--pop:5px 5px 0 var(--ink);--r:18px;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Lexend,system-ui,sans-serif;color:var(--ink);background:var(--paper);
+  background-image:linear-gradient(#dcecdf 2px,transparent 2px),linear-gradient(90deg,#dcecdf 2px,transparent 2px);background-size:34px 34px;min-height:100vh}
+h1,h2,h3{font-family:Fredoka,sans-serif;margin:0}
+button,textarea,input{font:inherit}
+button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.top svg{width:96px;height:96px;flex:none}
+.top h1{font-size:46px;line-height:1}
+.top h1 span{color:#fff;background:var(--fox);border:var(--line);border-radius:12px;padding:0 10px;box-shadow:3px 3px 0 var(--ink);display:inline-block;transform:rotate(2deg)}
+.top p{margin:8px 0 0;max-width:600px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{border:2px solid var(--ink);border-radius:999px;padding:4px 12px;background:var(--card);font-size:13px;font-weight:600}
+.card{background:var(--card);border:var(--line);border-radius:var(--r);box-shadow:var(--pop);padding:18px}
+.card h2{font-size:22px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border:var(--line);border-radius:50%;background:var(--sun);font-size:15px}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:22px;margin-top:24px}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.top h1{font-size:36px}}
+label{font-weight:600;font-size:14px;display:block;margin:10px 0 6px}
+textarea{width:100%;border:var(--line);border-radius:12px;padding:10px 12px;background:#fff;resize:vertical;font-size:14px;line-height:1.45;outline:none}
+textarea:focus{box-shadow:3px 3px 0 var(--ink)}
+.presets{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.preset{text-align:left;border:2px solid var(--ink);background:#fff;border-radius:10px;padding:6px 10px;font-size:13px}
+.preset:hover{background:#fff1e6}
+.btn{border:var(--line);border-radius:12px;background:var(--fox);color:#fff;padding:11px 18px;font-weight:700;font-family:Fredoka;font-size:18px;box-shadow:3px 3px 0 var(--ink);width:100%;margin-top:14px;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* world map */
+.world{position:relative;height:210px;border:var(--line);border-radius:16px;background:#c9ecd5;overflow:hidden}
+.world .sky{position:absolute;inset:0 0 50% 0;background:#bfe6f7;border-bottom:3px solid var(--ink)}
+.cloud{position:absolute;background:#fff;border:2.5px solid var(--ink);border-radius:999px;height:22px;animation:drift 30s linear infinite}
+@keyframes drift{from{transform:translateX(-120px)}to{transform:translateX(1200px)}}
+.road{position:absolute;left:0;right:0;bottom:34px;height:16px;background:#f3d9a4;border-top:3px solid var(--ink);border-bottom:3px solid var(--ink)}
+.road:after{content:"";position:absolute;left:0;right:0;top:5px;border-top:3px dashed #c79c55}
+.hut{position:absolute;bottom:50px;width:84px;text-align:center;transform:translateX(-50%);transition:transform .2s}
+.hut .roof{width:0;height:0;margin:0 auto;border-left:42px solid transparent;border-right:42px solid transparent;border-bottom:30px solid var(--ink);position:relative}
+.hut .roof:after{content:"";position:absolute;left:-36px;top:5px;border-left:36px solid transparent;border-right:36px solid transparent;border-bottom:24px solid var(--c)}
+.hut .box{height:52px;margin:0 6px;background:#fffdf8;border:3px solid var(--ink);border-top:none;display:grid;place-items:center;font-size:24px}
+.hut small{display:block;font-weight:700;font-size:11px;margin-top:4px;background:#fff;border:2px solid var(--ink);border-radius:6px;padding:1px 2px;position:absolute;bottom:-28px;left:0;right:0}
+.hut.lit{transform:translateX(-50%) translateY(-6px)}
+.hut.lit .box{background:var(--sun)}
+#fox{position:absolute;bottom:42px;width:78px;left:4%;transition:left 1s cubic-bezier(.5,-0.3,.4,1.3);z-index:3}
+#fox.walk .legs{animation:legs .18s linear infinite alternate}
+#fox .whole{animation:hop 1.6s ease-in-out infinite}
+#fox.walk .whole{animation:hop .36s ease-in-out infinite}
+#fox .tail{transform-origin:18px 52px;animation:wag 1s ease-in-out infinite alternate}
+@keyframes legs{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes wag{from{transform:rotate(-10deg)}to{transform:rotate(12deg)}}
+.speech{position:absolute;bottom:126px;left:4%;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:4px 10px;font-family:'Patrick Hand';font-size:18px;white-space:nowrap;transition:left 1s;z-index:4;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+
+/* timeline */
+.tl{margin-top:18px;display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding:4px}
+.ev{border:2.5px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff;animation:pop .25s ease-out;font-size:14px;line-height:1.45}
+@keyframes pop{from{transform:translateY(8px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.ev .tag{display:inline-block;font-family:Fredoka;font-size:12px;border:2px solid var(--ink);border-radius:6px;padding:0 6px;margin-right:6px}
+.ev.think{background:#fff8e1}.ev.think .tag{background:var(--sun)}
+.ev.tool{background:#e8f6ff}.ev.tool .tag{background:var(--sky)}
+.ev.result{background:#effaf3;margin-left:22px}.ev.result .tag{background:#9be3b5}
+.ev.final{background:#fff1e6;border-width:3px;box-shadow:4px 4px 0 var(--ink)}.ev.final .tag{background:var(--fox);color:#fff}
+.ev.error{background:#ffe3e3}
+.ev code{font-size:12px;background:#0000000d;padding:1px 4px;border-radius:4px}
+.ev table{border-collapse:collapse;margin-top:6px;font-size:12.5px;width:100%}
+.ev td,.ev th{border:1.5px solid var(--ink);padding:3px 6px;text-align:left}
+.ev th{background:#fff}
+.pill{display:inline-block;border:1.5px solid var(--ink);border-radius:6px;padding:0 5px;margin:2px 3px 2px 0;font-size:12px}
+.pill.ok{background:#c8f1d6}.pill.no{background:#ffd5cf}
+.meter{height:12px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff;margin:6px 0}
+.meter span{display:block;height:100%;background:var(--teal)}
+.empty{font-family:'Patrick Hand';font-size:20px;text-align:center;opacity:.7;padding:30px 0}
+
+/* notebook */
+.notebook{margin-top:22px;background:#fffdf3;background-image:repeating-linear-gradient(#fffdf3 0 27px,#b9d7f0 27px 28px);border:var(--line);border-radius:6px 16px 16px 6px;box-shadow:var(--pop);padding:16px 18px 16px 46px;position:relative;min-height:120px}
+.notebook:before{content:"";position:absolute;left:30px;top:0;bottom:0;border-left:2px solid #ff8fa3}
+.notebook h2{font-size:22px;margin-bottom:6px}
+.note{font-family:'Patrick Hand';font-size:19px;line-height:28px;white-space:pre-wrap;margin-bottom:14px;animation:pop .3s}
+.note b{font-family:Fredoka;font-size:17px;display:block}
+footer{margin-top:34px;text-align:center;font-size:14px}
+footer a{color:var(--ink);font-weight:600}
+.small{font-size:12px;opacity:.7;margin-top:8px}
+</style>
+</head>
+<body>
+<script src="/keybar.js"></script>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="foxy">
+  <g class="whole">
+    <path class="tail" d="M20 52c-14-2-20 10-14 20 6 8 18 6 24-2" fill="#ff8a3d" stroke="#1f1a17" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M6 70c3 3 8 4 12 2" stroke="#1f1a17" stroke-width="3" fill="#fff"/>
+    <ellipse cx="42" cy="58" rx="22" ry="15" fill="#ff8a3d" stroke="#1f1a17" stroke-width="3.5"/>
+    <path d="M44 56c6 0 12 4 12 10-6 2-12 0-14-4z" fill="#fff" stroke="#1f1a17" stroke-width="2.5"/>
+    <g class="legs" stroke="#1f1a17" stroke-width="4" stroke-linecap="round"><path d="M30 70v10M40 72v9M50 71v9M58 69v10"/></g>
+    <rect x="28" y="40" width="16" height="16" rx="4" fill="#2bb5a6" stroke="#1f1a17" stroke-width="3"/>
+    <path d="M30 44h12" stroke="#1f1a17" stroke-width="2"/>
+    <path d="M58 28l-4-14 12 8 12-8-2 14c6 6 6 16-2 22-6 4-16 4-22-2-6-6-4-16 6-20z" fill="#ff8a3d" stroke="#1f1a17" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M60 44c6 6 14 6 20 0-4 8-16 10-20 0z" fill="#fff" stroke="#1f1a17" stroke-width="2.5"/>
+    <circle cx="64" cy="34" r="2.8" fill="#1f1a17"/><circle cx="75" cy="34" r="2.8" fill="#1f1a17"/>
+    <circle cx="70" cy="42" r="2.6" fill="#1f1a17"/>
+  </g>
+</g></defs></svg>
+
+<div class="wrap">
+  <header class="top">
+    <svg viewBox="0 0 90 90"><circle cx="45" cy="47" r="42" fill="#fff1e6" stroke="#1f1a17" stroke-width="3"/><use href="#foxy" x="0" y="0"/></svg>
+    <div>
+      <h1>Errand <span>Fox</span></h1>
+      <p>Give the fox a goal and it figures out the steps itself. It plans, picks a tool, reads the result and decides what to do next, until the job is done. Every step is shown below.</p>
+    </div>
+    <div class="chips"><span class="chip">Agentic AI</span><span class="chip">Tool calling</span><span class="chip">Live step stream</span></div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2><span class="num">1</span> Give it an errand</h2>
+      <label for="goal">Goal</label>
+      <textarea id="goal" rows="4">Find GenAI jobs in Hyderabad that a fresher can apply to, tell me how well I fit each one, and write a 7-day plan to close my skill gaps.</textarea>
+      <div class="presets">
+        <button class="preset">Compare the 2 best-paying fresher AI roles and work out the monthly salary difference.</button>
+        <button class="preset">Pick the single best-fit job for me and write a short cover note for it.</button>
+        <button class="preset">Which skills show up most across AI jobs here? Make me a study checklist.</button>
+      </div>
+      <label for="skills">Your skills</label>
+      <textarea id="skills" rows="3">Python, SQL, C, RAG, LangChain, LlamaIndex, prompt engineering, AI agents, embeddings, Git, GitHub, Pandas, Scikit-Learn, REST APIs</textarea>
+      <button class="btn" id="run">Send the fox ➜</button>
+      <div class="small">The job board is a built-in demo dataset of 12 sample listings, so results are repeatable. The reasoning and tool choices are live LLM output (Gemini 2.5 Flash, run with your own free key).</div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Watch it work</h2>
+      <div class="world" id="world">
+        <div class="sky"></div>
+        <div class="cloud" style="width:70px;top:18px;animation-delay:-4s"></div>
+        <div class="cloud" style="width:46px;top:46px;animation-delay:-17s;animation-duration:38s"></div>
+        <div class="road"></div>
+        <div class="hut" data-t="search_jobs" style="left:20%;--c:#7cc8f2"><div class="roof"></div><div class="box">📋</div><small>Job board</small></div>
+        <div class="hut" data-t="get_job" style="left:38%;--c:#ffd23f"><div class="roof"></div><div class="box">🔍</div><small>Details</small></div>
+        <div class="hut" data-t="score_fit" style="left:56%;--c:#2bb5a6"><div class="roof"></div><div class="box">⚖️</div><small>Fit check</small></div>
+        <div class="hut" data-t="calculator" style="left:74%;--c:#ff8fa3"><div class="roof"></div><div class="box">🧮</div><small>Calculator</small></div>
+        <div class="hut" data-t="save_note" style="left:91%;--c:#ff8a3d"><div class="roof"></div><div class="box">📓</div><small>Notebook</small></div>
+        <svg id="fox" viewBox="0 0 90 90"><use href="#foxy"/></svg>
+        <div class="speech" id="speech">Ready when you are!</div>
+      </div>
+      <div class="tl" id="tl"><div class="empty">Steps will appear here as the fox works.</div></div>
+    </section>
+  </div>
+
+  <section class="notebook" id="nb">
+    <h2>📓 The fox's notebook</h2>
+    <div id="notes"><div class="note" style="opacity:.6">Anything the fox saves ends up here.</div></div>
+  </section>
+
+  <footer>Built by <a href="https://github.com/Shibukedang27" target="_blank" rel="noopener">Mithilesh Kodali</a> · OpenAI-style tool calling on the Gemini API · NDJSON streaming from a serverless function</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const fox=$('#fox'),speech=$('#speech');
+const POS={start:'7%',search_jobs:'20%',get_job:'38%',score_fit:'56%',calculator:'74%',save_note:'91%'};
+const LINES={search_jobs:'Checking the job board…',get_job:'Reading the fine print…',score_fit:'Weighing your skills…',calculator:'Crunching numbers…',save_note:'Writing it down!'};
+function goTo(t,line){
+  const x=POS[t]||POS.start;fox.classList.add('walk');
+  fox.style.left=`max(4px, calc(${x} - 39px))`;speech.style.left=`clamp(8px, calc(${x} - 40px), calc(100% - 200px))`;
+  speech.textContent=line||LINES[t]||'Thinking…';
+  document.querySelectorAll('.hut').forEach(h=>h.classList.toggle('lit',h.dataset.t===t));
+  setTimeout(()=>fox.classList.remove('walk'),1000);
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-*]\s+/gm,'• ').replace(/\n/g,'<br>');
+
+function argText(a){return Object.entries(a||{}).map(([k,v])=>`${k}: <code>${esc(Array.isArray(v)?v.join(', '):v)}</code>`).join(' · ')}
+function resultHtml(name,r){
+  if(r.error)return `⚠️ ${esc(r.error)}`;
+  if(name==='search_jobs'){
+    if(!r.jobs.length)return 'No matching jobs.';
+    return `${r.count} match${r.count===1?'':'es'}<table><tr><th>id</th><th>Role</th><th>Company</th><th>Yrs</th><th>₹ LPA</th></tr>${r.jobs.map(j=>`<tr><td>${j.id}</td><td>${esc(j.title)}</td><td>${esc(j.company)}</td><td>${j.years}</td><td>${j.salary_lpa}</td></tr>`).join('')}</table>`;
+  }
+  if(name==='get_job')return `<b>${esc(r.title)}</b> at ${esc(r.company)}, ${esc(r.city)} · ${r.salary_min_lpa}-${r.salary_max_lpa} LPA<br>${r.skills.map(s=>`<span class="pill">${esc(s)}</span>`).join('')}`;
+  if(name==='score_fit')return `<b>${esc(r.title)}</b>: ${r.score}% fit<div class="meter"><span style="width:${r.score}%"></span></div>${r.matched.map(s=>`<span class="pill ok">✓ ${esc(s)}</span>`).join('')}${r.missing.map(s=>`<span class="pill no">✗ ${esc(s)}</span>`).join('')}`;
+  if(name==='calculator')return `<code>${esc(r.expression)}</code> = <b>${r.result.toLocaleString('en-IN')}</b>`;
+  if(name==='save_note')return `Saved “${esc(r.title)}” to the notebook.`;
+  return `<code>${esc(JSON.stringify(r)).slice(0,300)}</code>`;
+}
+function add(cls,html){const tl=$('#tl');const d=document.createElement('div');d.className='ev '+cls;d.innerHTML=html;tl.appendChild(d);tl.scrollTop=tl.scrollHeight}
+
+async function run(){
+  const goal=$('#goal').value.trim();if(!goal)return;
+  if(!hasGeminiKey()){askForGeminiKey();return}
+  $('#run').disabled=true;$('#run').textContent='The fox is out…';
+  $('#tl').innerHTML='';$('#notes').innerHTML='';
+  goTo('start','Hmm, let me make a plan…');
+  let notes=0,t0=Date.now(),tools=0;
+  try{
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal,skills:$('#skills').value})});
+    if(!r.ok||!r.body)throw new Error('HTTP '+r.status);
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
+        const e=JSON.parse(line);
+        if(e.type==='think'){add('think',`<span class="tag">Step ${e.step} · thinking</span>${md(e.text)}`);goTo('start','Thinking…')}
+        if(e.type==='tool'){tools++;goTo(e.name);add('tool',`<span class="tag">Tool call</span><b>${e.name}</b> · ${argText(e.args)}`)}
+        if(e.type==='result'){
+          await new Promise(r=>setTimeout(r,650));
+          add('result',`<span class="tag">Result</span>${resultHtml(e.name,e.result)}`);
+          if(e.name==='save_note'){notes++;const n=document.createElement('div');n.className='note';n.innerHTML=`<b>${esc(e.args.title)}</b>${esc(e.args.content)}`;$('#notes').appendChild(n)}
+        }
+        if(e.type==='final'){goTo('start','Errand done! 🦊');add('final',`<span class="tag">Final answer</span>${md(e.text)}<div class="small">${tools} tool calls · ${notes} note${notes===1?'':'s'} saved · ${((Date.now()-t0)/1000).toFixed(1)}s</div>`)}
+        if(e.type==='error'){goTo('start','Oof, I tripped.');add('error',`<b>Something broke:</b> ${esc(e.text)}`)}
+      }
+    }
+  }catch(err){add('error',`<b>Couldn't reach the fox:</b> ${esc(err.message)}`);goTo('start','I got lost…')}
+  if(!notes)$('#notes').innerHTML='<div class="note" style="opacity:.6">Nothing saved this time.</div>';
+  $('#run').disabled=false;$('#run').textContent='Send the fox again ➜';
+}
+$('#run').onclick=run;
+document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{$('#goal').value=b.textContent});
+goTo('start','Ready when you are!');
+</script>
+</body>
+</html>

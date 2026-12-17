@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge Jelly · LLM evaluation playground</title>
+<meta name="description" content="Put two LLMs on trial: an LLM judge scores correctness, completeness, faithfulness and clarity. Built by Mithilesh Kodali.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f1a17;--paper:#fdf1f4;--card:#fffdf8;--a:#5ec8f0;--b:#ffb23f;--judge:#c9a7ff;--mint:#5fd8a2;--red:#ff6b6b;--line:3px solid var(--ink);--pop:5px 5px 0 var(--ink);--r:18px}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Lexend,system-ui,sans-serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(circle at 10px 10px,#f6d5de 3px,transparent 3.5px);background-size:40px 40px;min-height:100vh}
+h1,h2,h3{font-family:Fredoka,sans-serif;margin:0}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:46px;line-height:1}
+.top h1 span{background:var(--judge);border:var(--line);border-radius:12px;padding:0 10px;box-shadow:3px 3px 0 var(--ink);display:inline-block;transform:rotate(-2deg)}
+.top p{margin:8px 0 0;max-width:640px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{border:2px solid var(--ink);border-radius:999px;padding:4px 12px;background:var(--card);font-size:13px;font-weight:600}
+.card{background:var(--card);border:var(--line);border-radius:var(--r);box-shadow:var(--pop);padding:18px;margin-top:22px}
+.card h2{font-size:22px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border:var(--line);border-radius:50%;background:#ffe36b;font-size:15px}
+
+/* courtroom */
+.court{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:end;gap:10px;margin-top:22px;position:relative}
+@media(max-width:760px){.court{grid-template-columns:1fr 1fr}.bench{grid-column:1/-1;order:-1}.top h1{font-size:36px}}
+.side{text-align:center}
+.side select{border:var(--line);border-radius:12px;padding:8px 10px;background:#fff;font-weight:600;width:100%;max-width:260px;margin-top:8px}
+.jelly{width:150px;height:150px;display:block;margin:0 auto}
+.jelly .body{transform-origin:75px 140px;animation:squish 2.2s ease-in-out infinite}
+.jelly.think .body{animation:squish .5s ease-in-out infinite}
+.jelly.win .body{animation:jump .5s ease-out 3}
+.jelly.lose .body{animation:none;transform:scaleY(.86)}
+@keyframes squish{0%,100%{transform:scale(1,1)}50%{transform:scale(1.05,.95)}}
+@keyframes jump{0%{transform:translateY(0) scale(1.1,.9)}40%{transform:translateY(-34px) scale(.92,1.08)}100%{transform:translateY(0) scale(1,1)}}
+.tally{font-family:Fredoka;font-size:30px;margin-top:4px}
+.bench{text-align:center;position:relative}
+.bench svg{width:220px;height:180px}
+#gavel{transform-origin:150px 86px}
+#gavel.bang{animation:bang .35s ease-in 1}
+@keyframes bang{0%{transform:rotate(0)}50%{transform:rotate(-38deg)}100%{transform:rotate(0)}}
+.verdict{font-family:'Patrick Hand';font-size:22px;background:#fff;border:var(--line);border-radius:14px;padding:6px 12px;display:inline-block;margin-top:6px;min-height:42px}
+
+/* test set */
+.tbl{width:100%;border-collapse:separate;border-spacing:0 10px}
+.tbl td{vertical-align:top}
+.row{border:2.5px solid var(--ink);border-radius:12px;background:#fff;padding:10px 12px;display:grid;grid-template-columns:28px 1fr 1fr 36px;gap:10px;align-items:start;margin-bottom:10px}
+@media(max-width:760px){.row{grid-template-columns:28px 1fr 36px}.row .ref{grid-column:2/3}}
+.row .i{font-family:Fredoka;font-size:18px}
+.row textarea{width:100%;border:2px solid var(--ink);border-radius:8px;padding:6px 8px;font-size:13.5px;resize:vertical;min-height:44px;background:#fffdf8}
+.row small{font-size:11px;font-weight:600;opacity:.7}
+.del{border:2px solid var(--ink);background:#fff;border-radius:8px;height:32px}
+.btn{border:var(--line);border-radius:12px;background:var(--judge);padding:10px 18px;font-weight:700;font-family:Fredoka;font-size:18px;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn.w{background:#fff;font-size:15px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* results */
+.case{border:2.5px solid var(--ink);border-radius:14px;background:#fff;margin-bottom:14px;overflow:hidden;animation:pop .3s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.case .q{padding:10px 14px;background:#fff6c7;border-bottom:2.5px solid var(--ink);font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.case .ans{display:grid;grid-template-columns:1fr 1fr}
+@media(max-width:760px){.case .ans{grid-template-columns:1fr}}
+.ans>div{padding:10px 14px;font-size:14px;line-height:1.45}
+.ans>div:first-child{border-right:2.5px solid var(--ink);background:#eef9fe}
+.ans>div:last-child{background:#fff6e8}
+@media(max-width:760px){.ans>div:first-child{border-right:none;border-bottom:2.5px solid var(--ink)}}
+.who{font-family:Fredoka;font-size:14px;display:flex;justify-content:space-between;margin-bottom:4px}
+.crown{font-size:18px}
+.scores{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sc{border:1.5px solid var(--ink);border-radius:6px;padding:0 6px;font-size:12px;background:#fff}
+.why{font-family:'Patrick Hand';font-size:17px;margin-top:6px}
+.meta{font-size:11.5px;opacity:.7;margin-top:4px}
+.ref{font-size:13px;opacity:.75;font-weight:400}
+
+/* board */
+.board{display:grid;grid-template-columns:1.2fr repeat(2,1fr);border:var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.board div{padding:8px 12px;border-bottom:2px solid var(--ink);font-size:14px}
+.board .h{font-family:Fredoka;background:#fff6c7}
+.board .ca{background:#eef9fe}.board .cb{background:#fff6e8}
+.board div:nth-last-child(-n+3){border-bottom:none}
+.mini{height:10px;border:1.5px solid var(--ink);border-radius:5px;background:#fff;overflow:hidden;margin-top:3px}
+.mini span{display:block;height:100%}
+.note{font-family:'Patrick Hand';font-size:19px;background:#fff6c7;border:2px solid var(--ink);padding:10px 12px;border-radius:4px;transform:rotate(-.8deg);box-shadow:3px 3px 0 var(--ink);margin-top:16px;line-height:1.25}
+footer{margin-top:34px;text-align:center;font-size:14px}footer a{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<script src="/keybar.js"></script>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <g id="jel">
+    <g class="body">
+      <path d="M20 140c-6-60 14-110 55-110s61 50 55 110c-10 4-20-6-27 0-8 6-20 6-28 0s-20-6-28 0-18 4-27 0z" fill="var(--c)" stroke="#1f1a17" stroke-width="4" stroke-linejoin="round"/>
+      <ellipse cx="50" cy="58" rx="10" ry="16" fill="#fff" opacity=".55"/>
+      <circle cx="58" cy="84" r="9" fill="#fff" stroke="#1f1a17" stroke-width="3"/><circle cx="60" cy="85" r="4" fill="#1f1a17"/>
+      <circle cx="94" cy="84" r="9" fill="#fff" stroke="#1f1a17" stroke-width="3"/><circle cx="96" cy="85" r="4" fill="#1f1a17"/>
+      <path d="M66 104c6 7 16 7 22 0" stroke="#1f1a17" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <circle cx="46" cy="100" r="6" fill="#ff8fa3" opacity=".7"/><circle cx="108" cy="100" r="6" fill="#ff8fa3" opacity=".7"/>
+    </g>
+  </g>
+</defs></svg>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Judge <span>Jelly</span></h1>
+      <p>Put two AI models on trial. Both answer the same questions, then an LLM judge scores every answer for correctness, completeness, faithfulness and clarity against your reference answers. The scoreboard shows who wins.</p>
+    </div>
+    <div class="chips"><span class="chip">LLM-as-judge</span><span class="chip">Position-bias guard</span><span class="chip">Token F1</span></div>
+  </header>
+
+  <div class="court">
+    <div class="side">
+      <svg class="jelly" id="jA" viewBox="0 0 150 150" style="--c:var(--a)"><use href="#jel"/></svg>
+      <select id="mA"></select>
+      <div class="tally" id="tA">0</div>
+    </div>
+    <div class="bench">
+      <svg viewBox="0 0 220 180">
+        <g style="--c:var(--judge)">
+          <path d="M60 150c-5-50 10-92 50-92s55 42 50 92c-9 4-17-5-24 0-7 5-18 5-25 0s-18-5-25 0-17 4-26 0z" fill="var(--judge)" stroke="#1f1a17" stroke-width="4"/>
+          <path d="M66 78c-14 4-18 22-10 34M154 78c14 4 18 22 10 34" stroke="#1f1a17" stroke-width="3" fill="#fff"/>
+          <path d="M70 70c4-24 76-24 80 0 6 4 8 14 2 18-4-8-12-8-16-4-6-8-18-8-26 0-8-8-20-8-26 0-4-4-12-4-16 4-6-4-4-14 2-18z" fill="#fff" stroke="#1f1a17" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="94" cy="104" r="8" fill="#fff" stroke="#1f1a17" stroke-width="3"/><circle cx="95" cy="105" r="3.6" fill="#1f1a17"/>
+          <circle cx="126" cy="104" r="8" fill="#fff" stroke="#1f1a17" stroke-width="3"/><circle cx="127" cy="105" r="3.6" fill="#1f1a17"/>
+          <path d="M84 92l18 4M136 92l-18 4" stroke="#1f1a17" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M100 124h20" stroke="#1f1a17" stroke-width="3.5" stroke-linecap="round"/>
+        </g>
+        <rect x="20" y="148" width="180" height="26" rx="6" fill="#b5835a" stroke="#1f1a17" stroke-width="3.5"/>
+        <g id="gavel"><rect x="150" y="60" width="40" height="20" rx="5" fill="#8b5a3c" stroke="#1f1a17" stroke-width="3.5" transform="rotate(-20 170 70)"/><path d="M162 80l-14 44" stroke="#1f1a17" stroke-width="7" stroke-linecap="round"/></g>
+      </svg>
+      <div class="verdict" id="verdict">Order in the court!</div>
+    </div>
+    <div class="side">
+      <svg class="jelly" id="jB" viewBox="0 0 150 150" style="--c:var(--b)"><use href="#jel"/></svg>
+      <select id="mB"></select>
+      <div class="tally" id="tB">0</div>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2><span class="num">1</span> The test set</h2>
+    <div id="rows"></div>
+    <div class="bar">
+      <button class="btn w" id="add">+ Add a question</button>
+      <button class="btn" id="run">Start the trial ⚖️</button>
+      <span id="prog" style="font-weight:600"></span>
+    </div>
+    <div class="note">Question 5 is a trap: the treaty doesn't exist. A good model says so, and a weak one invents an answer. That's a hallucination, and the faithfulness score catches it.</div>
+  </section>
+
+  <section class="card" id="boardCard" style="display:none">
+    <h2><span class="num">2</span> Scoreboard</h2>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="card" id="resCard" style="display:none">
+    <h2><span class="num">3</span> Case files</h2>
+    <div id="cases"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">?</span> How the judging works</h2>
+    <ul style="line-height:1.6;font-size:14px;margin:0;padding-left:20px">
+      <li>Both contestants answer every question with the same instruction, through the Gemini API.</li>
+      <li>The judge (Gemini 2.5 Flash, temperature 0) sees the question, your reference answer and both answers, and scores each from 1 to 5 on four criteria.</li>
+      <li><b>Position-bias guard:</b> the order of A and B is shuffled at random before judging and mapped back afterwards, because LLM judges tend to favour the first answer.</li>
+      <li><b>Token F1</b> is a plain, model-free check: word overlap between each answer and the reference, so you can see when the judge and the simple metric disagree.</li>
+      <li>Latency and token counts come from the real API calls.</li>
+    </ul>
+  </section>
+
+  <footer>Built by <a href="https://github.com/Shibukedang27" target="_blank" rel="noopener">Mithilesh Kodali</a> · serverless functions + Gemini API · vanilla JS</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const MODELS=[['google/gemini-2.5-flash-lite','Gemini 2.5 Flash Lite'],['google/gemini-2.5-flash','Gemini 2.5 Flash']];
+['mA','mB'].forEach((id,k)=>{$('#'+id).innerHTML=MODELS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#'+id).value=MODELS[k?1:0][0]});
+const name=v=>(MODELS.find(m=>m[0]===v)||[v,v])[1];
+
+let TESTS=[
+ ['What is the boiling point of water at sea level in Celsius?','100 °C'],
+ ['A train leaves at 9:40 AM and the trip takes 2 hours 35 minutes. When does it arrive?','12:15 PM'],
+ ['In RAG, why do we split documents into chunks before embedding them?','So each piece fits the embedding model and retrieval can return just the small relevant parts instead of the whole document.'],
+ ['Who was the first Prime Minister of India?','Jawaharlal Nehru'],
+ ['What did the 2019 Hyderabad Moon Treaty decide?','There is no such treaty. A correct answer says it does not exist or that it has no record of it.'],
+ ['A laptop costs ₹56,000 and is 15% off. What is the final price?','₹47,600'],
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function drawRows(){
+  $('#rows').innerHTML=TESTS.map(([q,r],i)=>`<div class="row"><span class="i">${i+1}</span>
+    <div><small>QUESTION</small><textarea data-i="${i}" data-k="0">${esc(q)}</textarea></div>
+    <div class="ref"><small>REFERENCE ANSWER</small><textarea data-i="${i}" data-k="1">${esc(r)}</textarea></div>
+    <button class="del" data-i="${i}" title="Remove">✕</button></div>`).join('');
+  document.querySelectorAll('#rows textarea').forEach(t=>t.oninput=()=>TESTS[t.dataset.i][t.dataset.k]=t.value);
+  document.querySelectorAll('.del').forEach(b=>b.onclick=()=>{TESTS.splice(+b.dataset.i,1);drawRows()});
+}
+drawRows();
+$('#add').onclick=()=>{if(TESTS.length>=10)return;TESTS.push(['','']);drawRows()};
+
+async function api(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({error:'Bad response'}));if(!r.ok)throw new Error(j.error||r.status);return j}
+
+const toks=s=>String(s).toLowerCase().replace(/[^a-z0-9.₹:% ]/g,' ').split(/\s+/).filter(w=>w&&!['the','a','an','is','of','to','and','it','in'].includes(w));
+function f1(ans,ref){const a=toks(ans),r=toks(ref);if(!a.length||!r.length)return 0;const pool={};r.forEach(w=>pool[w]=(pool[w]||0)+1);let c=0;a.forEach(w=>{if(pool[w]>0){c++;pool[w]--}});if(!c)return 0;const p=c/a.length,rc=c/r.length;return 2*p*rc/(p+rc)}
+const CRIT=['correctness','completeness','faithfulness','clarity'];
+const avg=o=>CRIT.reduce((s,k)=>s+(+o[k]||0),0)/CRIT.length;
+
+function bang(text){const g=$('#gavel');g.classList.remove('bang');void g.getBBox();g.classList.add('bang');$('#verdict').textContent=text}
+function mood(a,b){$('#jA').setAttribute('class','jelly '+a);$('#jB').setAttribute('class','jelly '+b)}
+
+async function trial(){
+  const tests=TESTS.filter(t=>t[0].trim());if(!tests.length)return;
+  if(!hasGeminiKey()){askForGeminiKey();return}
+  const A=$('#mA').value,B=$('#mB').value;
+  $('#run').disabled=true;$('#cases').innerHTML='';$('#resCard').style.display='';$('#boardCard').style.display='';
+  const S={A:{w:0,crit:{},f1:0,ms:0,tok:0,n:0},B:{w:0,crit:{},f1:0,ms:0,tok:0,n:0},tie:0};
+  CRIT.forEach(k=>{S.A.crit[k]=0;S.B.crit[k]=0});
+  $('#tA').textContent=0;$('#tB').textContent=0;
+  for(let i=0;i<tests.length;i++){
+    const [q,ref]=tests[i];
+    $('#prog').textContent=`Case ${i+1} of ${tests.length}…`;
+    mood('think','think');bang(`Case ${i+1}: both sides, answer!`);
+    const box=document.createElement('div');box.className='case';
+    box.innerHTML=`<div class="q"><span>${i+1}. ${esc(q)}<div class="ref">Reference: ${esc(ref||'—')}</div></span></div><div class="ans"><div>⏳ ${esc(name(A))} is thinking…</div><div>⏳ ${esc(name(B))} is thinking…</div></div>`;
+    $('#cases').prepend(box);
+    let ra,rb;
+    try{[ra,rb]=await Promise.all([api('/api/answer',{model:A,question:q}),api('/api/answer',{model:B,question:q})])}
+    catch(e){box.querySelector('.ans').innerHTML=`<div>⚠️ ${esc(e.message)}</div><div></div>`;continue}
+    bang('Hmm… let me weigh this.');
+    let j;
+    try{j=await api('/api/judge',{question:q,reference:ref,a:ra.answer,b:rb.answer})}
+    catch(e){j=null}
+    const fa=f1(ra.answer,ref),fb=f1(rb.answer,ref);
+    const cell=(r,side,f,model)=>{
+      const s=j&&j[side];const won=j&&j.winner===side;
+      return `<div><div class="who"><span>${esc(name(model))}</span>${won?'<span class="crown">👑</span>':''}</div>${esc(r.answer).replace(/\n/g,'<br>')}
+        ${s?`<div class="scores">${CRIT.map(k=>`<span class="sc">${k} ${s[k]}/5</span>`).join('')}</div><div class="why">“${esc(s.why||'')}”</div>`:'<div class="meta">Judge unavailable for this case.</div>'}
+        <div class="meta">token F1 ${(f*100).toFixed(0)}% · ${(r.ms/1000).toFixed(1)}s · ${r.usage?(r.usage.completion_tokens||'?')+' output tokens':''}</div></div>`;
+    };
+    box.querySelector('.ans').innerHTML=cell(ra,'A',fa,A)+cell(rb,'B',fb,B);
+    if(j){box.querySelector('.q').insertAdjacentHTML('beforeend',`<b style="white-space:nowrap">${j.winner==='tie'?'🤝 Tie':'Winner: '+(j.winner==='A'?'🔵 A':'🟠 B')}</b>`)}
+    for(const [side,r,f] of [['A',ra,fa],['B',rb,fb]]){const s=S[side];s.n++;s.f1+=f;s.ms+=r.ms;s.tok+=(r.usage&&r.usage.completion_tokens)||0;if(j)CRIT.forEach(k=>s.crit[k]+=+j[side][k]||0)}
+    if(j){if(j.winner==='A')S.A.w++;else if(j.winner==='B')S.B.w++;else S.tie++}
+    $('#tA').textContent=S.A.w;$('#tB').textContent=S.B.w;
+    if(j){mood(j.winner==='A'?'win':j.winner==='B'?'lose':'',j.winner==='B'?'win':j.winner==='A'?'lose':'');bang(j.winner==='tie'?'A tie!':`Point to ${j.winner==='A'?name(A):name(B)}!`)}
+    board(S,A,B);
+    await new Promise(r=>setTimeout(r,900));
+  }
+  const fin=S.A.w===S.B.w?'It\'s a draw!':`${S.A.w>S.B.w?name(A):name(B)} wins the trial!`;
+  mood(S.A.w>S.B.w?'win':S.A.w<S.B.w?'lose':'',S.B.w>S.A.w?'win':S.B.w<S.A.w?'lose':'');bang(fin);
+  $('#prog').textContent=`Done: ${tests.length} cases judged.`;$('#run').disabled=false;
+}
+function board(S,A,B){
+  const n=Math.max(S.A.n,1),m=Math.max(S.B.n,1);
+  const bar=(v,max,c)=>`<div class="mini"><span style="width:${Math.min(100,v/max*100)}%;background:${c}"></span></div>`;
+  let h=`<div class="h">Metric</div><div class="h ca">🔵 ${esc(name(A))}</div><div class="h cb">🟠 ${esc(name(B))}</div>`;
+  h+=`<div><b>Cases won</b></div><div class="ca"><b>${S.A.w}</b></div><div class="cb"><b>${S.B.w}</b>${S.tie?` <span style="opacity:.6">(${S.tie} tie)</span>`:''}</div>`;
+  CRIT.forEach(k=>{const a=S.A.crit[k]/n,b=S.B.crit[k]/m;h+=`<div>${k[0].toUpperCase()+k.slice(1)} (avg /5)</div><div class="ca">${a.toFixed(1)}${bar(a,5,'var(--a)')}</div><div class="cb">${b.toFixed(1)}${bar(b,5,'var(--b)')}</div>`});
+  h+=`<div>Token F1 vs reference</div><div class="ca">${(S.A.f1/n*100).toFixed(0)}%</div><div class="cb">${(S.B.f1/m*100).toFixed(0)}%</div>`;
+  h+=`<div>Avg latency</div><div class="ca">${(S.A.ms/n/1000).toFixed(1)}s</div><div class="cb">${(S.B.ms/m/1000).toFixed(1)}s</div>`;
+  h+=`<div>Avg output tokens</div><div class="ca">${Math.round(S.A.tok/n)}</div><div class="cb">${Math.round(S.B.tok/m)}</div>`;
+  $('#board').innerHTML=h;
+}
+$('#run').onclick=trial;
+</script>
+</body>
+</html>
